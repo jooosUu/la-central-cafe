@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="currentColor">
+  <!-- Motion de la taza de La Central: vapor que se dibuja subiendo, llamita que titila adentro,
+       la taza "respira" sobre el plato y el trazo hierve a mano. Loop de 3 s. -->
+  <style>
+    .taza { transform-box: view-box; transform-origin: 106px 206px; animation: respira 3s ease-in-out infinite; }
+    .vapor { stroke-dasharray: 70; stroke-dashoffset: 70; animation: vapor 3s ease-in-out infinite; }
+    .vapor:nth-child(2) { animation-delay: .5s; }
+    .vapor:nth-child(3) { animation-delay: 1s; }
+    .llamita { transform-box: fill-box; transform-origin: 50% 100%; animation: titila .9s ease-in-out infinite; }
+    .suelto { stroke-dasharray: 34; stroke-dashoffset: 34; animation: suelto 3s ease-out infinite; }
+    .suelto:nth-child(2) { animation-delay: .6s; }
+    .suelto:nth-child(3) { animation-delay: 1.4s; }
+    .suelto:nth-child(4) { animation-delay: 2.1s; }
+    @keyframes respira {
+      0%, 100% { transform: scale(1, 1); }
+      50% { transform: scale(1.015, .985); }
+    }
+    @keyframes vapor {
+      0% { stroke-dashoffset: 70; opacity: 0; }
+      15% { opacity: 1; }
+      55% { stroke-dashoffset: 0; opacity: 1; }
+      90%, 100% { stroke-dashoffset: -70; opacity: 0; }
+    }
+    @keyframes titila {
+      0%, 100% { transform: scale(1, 1); }
+      33% { transform: scale(.88, 1.12); }
+      66% { transform: scale(1.06, .92); }
+    }
+    @keyframes suelto {
+      0% { stroke-dashoffset: 34; opacity: 0; }
+      20% { opacity: 1; }
+      50% { stroke-dashoffset: 0; opacity: 1; }
+      80%, 100% { stroke-dashoffset: -34; opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .vapor, .suelto { stroke-dasharray: none; stroke-dashoffset: 0; }
+    }
+  </style>
+  <defs>
+    <filter id="tiembla-taza" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7">
+        <animate attributeName="seed" values="7;12;4;7" dur=".5s" calcMode="discrete" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" scale="9"/>
+    </filter>
+    <!-- la llamita se recorta del cuerpo -->
+    <mask id="hueco">
+      <rect width="240" height="240" fill="#fff"/>
+      <path class="llamita" fill="#000" d="M106 186C90 186 80 174 82 160C84 146 96 140 96 124C108 134 112 146 108 158C116 150 118 142 116 132C128 142 132 154 130 166C128 178 120 186 106 186Z"/>
+    </mask>
+  </defs>
+  <g filter="url(#tiembla-taza)">
+    <g class="taza">
+      <path mask="url(#hueco)" d="M34 104C34 100 37 98 41 98L171 98C175 98 178 100 178 104C178 166 148 206 106 206C64 206 34 166 34 104Z"/>
+      <path fill-rule="evenodd" d="M172 112C198 106 218 120 216 142C214 166 192 176 166 170L170 154C186 158 198 154 199 142C200 130 190 124 174 128Z"/>
+    </g>
+    <path d="M14 214C14 210 17 208 21 208L191 208C195 208 198 210 198 214C198 222 186 228 172 228L40 228C26 228 14 222 14 214Z"/>
+    <g fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round">
+      <path class="vapor" d="M76 82C64 68 88 56 76 38"/>
+      <path class="vapor" d="M106 82C92 62 122 50 106 24"/>
+      <path class="vapor" d="M136 82C124 68 148 56 136 38"/>
+    </g>
+    <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">
+      <path class="suelto" d="M20 92C16 80 18 70 24 62"/>
+      <path class="suelto" d="M196 70C202 62 210 58 218 58"/>
+      <path class="suelto" d="M174 40C176 32 182 26 188 24"/>
+      <path class="suelto" d="M8 176C4 168 4 160 8 152"/>
+    </g>
+  </g>
+</svg>

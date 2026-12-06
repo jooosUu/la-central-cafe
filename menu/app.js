@@ -217,7 +217,7 @@ function aplicarDemoStore() {
 }
 
 // ---------- marca SVGs ----------
-svg('img/llama.svg?v=3').then(s => { const nl = $('#noche-llama'); if (nl) nl.innerHTML = s; });
+svg('img/llama-motion.svg?v=2').then(s => { const nl = $('#noche-llama'); if (nl) nl.innerHTML = s; });
 svg('img/logo-horizontal.svg?v=3').then(s => { $('#logo').innerHTML = s; $('#foot-logo').innerHTML = s; });
 Promise.all(['corazon', 'fuego', 'rapido', 'cafe'].map(n => svg(`img/icono-${n}.svg`))).then(list => {
   const html = list.join('');

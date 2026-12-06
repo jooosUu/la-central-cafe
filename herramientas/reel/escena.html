@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>reel · café → parrilla</title>
+<!-- Escena del reel (1080×1920). No corre sola: render.mjs llama cuadro(t) para cada fotograma. -->
+<style>
+  @font-face { font-family: Utendo; font-weight: 800; src: url(../../menu/fonts/Utendo-ExtraBold.ttf); }
+  @font-face { font-family: Utendo; font-weight: 500; src: url(../../menu/fonts/Utendo-Medium.ttf); }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #fff; }
+  canvas { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+  #fuego { filter: blur(6px); transform: scale(1.02); }
+  .marca { position: absolute; left: 0; right: 0; top: 560px; display: flex; flex-direction: column; align-items: center; }
+  .icono { position: relative; width: 300px; height: 300px; margin-bottom: 26px; }
+  .icono > div { position: absolute; inset: 0; display: grid; place-items: end center; }
+  .icono svg { width: 100%; height: auto; display: block; }
+  #taza { color: #000; }
+  #llama { color: #fff; }
+  #llama svg { width: 250px; }
+  .palabra { position: relative; height: 300px; width: 100%; }
+  .palabra p { position: absolute; inset: 0; margin: 0; text-align: center; font: 800 290px/300px Utendo, sans-serif; letter-spacing: -.02em; white-space: nowrap; }
+  #w-cafe { color: #000; }
+  #w-parrilla { color: #fff; }
+  .tag { position: relative; height: 80px; width: 100%; margin-top: 34px; }
+  .tag p { position: absolute; inset: 0; margin: 0; text-align: center; font: 500 64px/80px Utendo, sans-serif; }
+  #t-dia { color: #000; }
+  #t-noche { color: #fff; }
+  #pie { position: absolute; left: 0; right: 0; bottom: 340px; text-shadow: 0 0 30px #0C0A09, 0 0 12px #0C0A09; text-align: center; color: #fff; font: 800 58px/1 Utendo, sans-serif; letter-spacing: .01em; }
+  #pie small { display: block; margin-top: 18px; font: 500 40px/1 Utendo, sans-serif; opacity: .85; }
+  /* anuncio (#anuncio): lista de precios y cierre con horario */
+  body.anuncio .marca { top: 300px; }
+  .lista { position: absolute; left: 150px; right: 150px; top: 1220px; display: none; }
+  body.anuncio .lista { display: block; }
+  .lista div { display: flex; justify-content: space-between; align-items: baseline; padding: 22px 0 20px; font: 500 58px/1 Utendo, sans-serif; }
+  .lista b { font-weight: 800; }
+  .lista small { display: block; margin-top: 10px; font: 500 34px/1.2 Utendo, sans-serif; opacity: .8; }
+  #lista-dia { color: #000; }
+  #lista-dia div { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14); }
+  #lista-noche { color: #fff; text-shadow: 0 0 24px #0C0A09, 0 0 10px #0C0A09; }
+  #lista-noche div { box-shadow: inset 0 -3px 0 rgba(255, 255, 255, .22); }
+  #cta { position: absolute; left: 0; right: 0; top: 700px; text-align: center; color: #fff; display: none; text-shadow: 0 0 30px #0C0A09; }
+  body.anuncio #cta { display: block; }
+  #cta p { margin: 0; }
+  #cta .ck { font: 500 56px/1.2 Utendo, sans-serif; opacity: .9; }
+  #cta .ck.sep { margin-top: 90px; }
+  #cta .ch { font: 800 150px/1.05 Utendo, sans-serif; letter-spacing: -.02em; }
+  #cta .cs { margin-top: 6px; font: 500 40px/1.2 Utendo, sans-serif; opacity: .8; }
+  #cta .c3 { margin-top: 90px; font: 800 70px/1.2 Utendo, sans-serif; }
+  body.anuncio #pie { display: none; }
+</style>
+</head>
+<body>
+<canvas id="granos" width="1080" height="1920"></canvas>
+<canvas id="fuego" width="540" height="960"></canvas>
+<div class="marca">
+  <div class="icono"><div id="taza"></div><div id="llama"></div></div>
+  <div class="palabra"><p id="w-cafe">café</p><p id="w-parrilla">parrilla</p></div>
+  <div class="tag"><p id="t-dia">café de día</p><p id="t-noche">fuego de noche</p></div>
+</div>
+<div class="lista" id="lista-dia"></div>
+<div class="lista" id="lista-noche"></div>
+<div id="cta"><p class="ck">café · todos los días</p><p class="ch">desde 7:30 am</p><p class="cs">sábado y domingo desde 9 am</p><p class="ck sep">parrilla · jueves a sábado</p><p class="ch">desde 4 pm</p><p class="c3">@lacentral.tunja</p></div>
+<div id="pie">la central<small>tunja</small></div>
+<script>
+// ---------- utilidades de tiempo ----------
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const tramo = (t, a, b) => cl((t - a) / (b - a));            // 0→1 entre a y b
+const suave = x => x * x * (3 - 2 * x);
+const salida = x => 1 - Math.pow(1 - x, 3);                   // ease-out
+const $ = id => document.getElementById(id);
+
+// ---------- granos de café cayendo (de día) ----------
+const g2 = $('granos').getContext('2d');
+const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const GRANOS = Array.from({ length: 34 }, (_, i) => ({
+  x: hash(i), y0: hash(i + 50), v: .05 + hash(i + 100) * .06, rx: 16 + hash(i + 150) * 16,
+  rot0: hash(i + 200) * 6.28, vr: (hash(i + 250) - .5) * 1.2, a: .16 + hash(i + 300) * .22, solido: i % 3 !== 0,
+}));
+function pintarGranos(t, fuerza) {
+  g2.clearRect(0, 0, 1080, 1920);
+  if (fuerza <= 0) return;
+  for (const g of GRANOS) {
+    const y = ((g.y0 + g.v * t) % 1.15) - .07;
+    const x = g.x + Math.sin(t * .8 + g.x * 9) * .01;
+    const ry = g.rx * .7;
+    g2.save();
+    g2.translate(x * 1080, y * 1920);
+    g2.rotate(g.rot0 + g.vr * t);
+    g2.globalAlpha = g.a * fuerza;
+    g2.beginPath(); g2.ellipse(0, 0, g.rx, ry, 0, 0, 6.283);
+    g2.lineCap = 'round';
+    if (g.solido) {
+      g2.fillStyle = '#111'; g2.fill();
+      g2.strokeStyle = '#fff'; g2.lineWidth = ry * .24;
+    } else { g2.strokeStyle = '#111'; g2.lineWidth = 4; g2.stroke(); }
+    g2.beginPath(); g2.moveTo(-g.rx * .7, 0);
+    g2.bezierCurveTo(-g.rx * .2, -ry * .4, g.rx * .2, ry * .4, g.rx * .7, 0); g2.stroke();
+    g2.restore();
+  }
+}
+
+// ---------- fuego (el mismo shader del menú, con alfa para que suba sobre el blanco) ----------
+const cv = $('fuego');
+const gl = cv.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, alpha: true });
+const FRAG = `precision mediump float;
+uniform vec2 r; uniform float t; uniform float alto; uniform float negro;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*n(p); p = p*2.03 + 7.1; a *= .5; } return v; }
+void main(){
+  vec2 uv = gl_FragCoord.xy / r; float asp = r.x / r.y;
+  vec2 p = vec2((uv.x - .5) * asp, uv.y);
+  vec2 q = vec2(p.x * 3.4, p.y * 1.15 - t * 1.35);
+  float w = fbm(q * 1.4 + vec2(0., -t * .6));
+  float f = fbm(q + vec2(w * 1.8, w * .5));
+  float y = uv.y / max(alto, .001);
+  float fuego = (f - .36) * 2.6 - y * 1.15 + .12 * (1. - y);
+  fuego += .10 * fbm(vec2(p.x * 9., t * 3.)) * (1. - y);
+  fuego += .32 * pow(max(1. - y * 1.6, 0.), 3.);
+  float k = clamp(fuego * 1.25, 0., 1.);
+  vec3 c = vec3(.047, .039, .035);
+  c = mix(c, vec3(.36, .06, .03), smoothstep(.04, .30, k));
+  c = mix(c, vec3(.89, .25, .12), smoothstep(.24, .52, k));
+  c = mix(c, vec3(1., .56, .16), smoothstep(.50, .78, k));
+  c = mix(c, vec3(.98, .90, .74), smoothstep(.78, 1., k));
+  // el negro de la noche sube detrás de las llamas; 'negro' = 1 lo deja todo negro
+  float fondo = max(negro, smoothstep(alto * .9, alto * .74, uv.y));
+  float a = max(fondo, smoothstep(.02, .25, k));
+  gl_FragColor = vec4(c * a, a);
+}`;
+const sh = (tp, src) => { const s = gl.createShader(tp); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }'));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const lp = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+function pintarFuego(t, alto, negro) {
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (alto <= 0 && negro <= 0) return;
+  gl.uniform2f(U('r'), cv.width, cv.height); gl.uniform1f(U('t'), t + 3.7);
+  gl.uniform1f(U('alto'), alto); gl.uniform1f(U('negro'), negro);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+// ---------- la línea de tiempo (10 s) ----------
+//  0.0–3.4  de día: taza que humea, "café", granos cayendo
+//  3.4–4.9  el fuego sube y se traga el blanco
+//  4.9–7.6  de noche: llama, "parrilla", fuego abajo
+//  7.6–10   cierre: "la central · tunja"
+const vis = (el, o, dy = 0, s = 1) => { el.style.opacity = o; el.style.transform = `translateY(${dy}px) scale(${s})`; };
+// Versión corta (#corto, 3 s) para intro/outro: la misma coreografía comprimida.
+// Los loops (vapor, llamas, granos) siguen a velocidad real; solo se acelera la coreografía (T).
+const CORTO = location.hash === '#corto';
+// Anuncio (#anuncio, 13 s): misma transición + precios reales del menú (menu/menu.js) + cierre con los dos horarios
+// (café según Google Maps: lun–vie 7:30 am, sáb–dom 9 am; parrilla según el menú: jue–sáb 4–10 pm).
+const ANUNCIO = location.hash === '#anuncio';
+const DIA = [['tinto', '$1.500'], ['capuchino', '$5.000'], ['empanadas', '$3.500']];
+const NOCHE = [['choripán', '$13.000'], ['chori-doble', '$20.000'], ['combo choripán', '$17.000', 'con papa criolla y coca zero']];
+const MAPA = [[0, 0], [.45, 1.2], [.75, 3.4], [1.45, 4.9], [1.9, 5.9], [2.15, 7.6], [2.6, 8.4], [3, 10]];
+const coreo = t => {
+  if (!CORTO) return t;
+  for (let i = 1; i < MAPA.length; i++) {
+    const [a, A] = MAPA[i - 1], [b, B] = MAPA[i];
+    if (t <= b) return A + (B - A) * (t - a) / (b - a);
+  }
+  return 10;
+};
+function cuadro(t) {
+  const T = coreo(t);
+  // animaciones CSS y SMIL de los SVG, al tiempo exacto
+  for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; }
+  document.querySelectorAll('.icono svg').forEach(s => { s.pauseAnimations(); s.setCurrentTime(t); });
+
+  const entra = salida(tramo(T, 0, .8));
+  const vaDia = suave(tramo(T, 3.5, 4.1));
+  vis($('taza'), entra * (1 - vaDia), (1 - entra) * 40 - vaDia * 60, 1 - vaDia * .15);
+  vis($('w-cafe'), salida(tramo(T, .15, .95)) * (1 - vaDia), (1 - salida(tramo(T, .15, .95))) * 50 - vaDia * 40);
+  vis($('t-dia'), salida(tramo(T, .4, 1.2)) * (1 - vaDia), (1 - salida(tramo(T, .4, 1.2))) * 30);
+
+  const llega = salida(tramo(T, 4.7, 5.5));
+  vis($('llama'), llega, (1 - llega) * 60, .85 + llega * .15);
+  const wP = salida(tramo(T, 4.85, 5.65));
+  vis($('w-parrilla'), wP, (1 - wP) * 50);
+  const tN = salida(tramo(T, 5.1, 5.9));
+  vis($('t-noche'), tN, (1 - tN) * 30);
+  const pie = salida(tramo(T, 7.6, 8.4));
+  vis($('pie'), pie, (1 - pie) * 30);
+
+  // fuego: sube hasta cubrir todo y se asienta abajo, como en el menú de noche
+  const sube = tramo(T, 3.4, 4.6), baja = suave(tramo(T, 4.6, 5.8));
+  const alto = T < 3.4 ? 0 : (T < 4.6 ? 1.9 * salida(sube) : 1.9 - (1.9 - .48) * baja);
+  if (ANUNCIO) {
+    const filas = (id, inicio, fuera) => [...$(id).children].forEach((f, i) => {
+      const e = salida(tramo(T, inicio + i * .4, inicio + i * .4 + .5));
+      vis(f, e * (1 - fuera), (1 - e) * 40);
+    });
+    filas('lista-dia', .9, vaDia);
+    const cierre = suave(tramo(T, 9, 9.4));
+    filas('lista-noche', 5.9, cierre);
+    vis($('w-parrilla'), wP * (1 - cierre), (1 - wP) * 50 - cierre * 40);
+    vis($('t-noche'), tN * (1 - cierre), (1 - tN) * 30);
+    [...$('cta').children].forEach((c, i) => { const e = salida(tramo(T, 9.4 + i * .22, 10 + i * .22)); vis(c, e, (1 - e) * 40); });
+  }
+  pintarFuego(t, ANUNCIO ? Math.min(alto, T < 4.6 ? 9 : 1.9 - (1.9 - .4) * baja) : alto, T >= 4.5 ? 1 : 0);
+  pintarGranos(t, 1 - tramo(T, 3.4, 4.3));
+}
+
+window.listo = (async () => {
+  const [taza, llama] = await Promise.all(['../../menu/img/taza-motion.svg', '../../menu/img/llama-motion.svg'].map(u => fetch(u).then(r => r.text())));
+  $('taza').innerHTML = taza; $('llama').innerHTML = llama;
+  if (ANUNCIO) {
+    document.body.classList.add('anuncio');
+    const pintar = (id, filas) => { $(id).innerHTML = filas.map(([n, p, nota]) => `<div><span>${n}${nota ? `<small>${nota}</small>` : ''}</span><b>${p}</b></div>`).join(''); };
+    pintar('lista-dia', DIA); pintar('lista-noche', NOCHE);
+  }
+  await document.fonts.load('800 100px Utendo'); await document.fonts.load('500 100px Utendo');
+  // "parrilla" ocupa 920 px de ancho y "café" usa el mismo tamaño (como en el menú)
+  const wp = $('w-parrilla'); wp.style.position = 'static'; wp.style.display = 'inline-block';
+  const fs = 290 * 920 / wp.getBoundingClientRect().width;
+  wp.style.cssText = '';
+  document.querySelectorAll('.palabra p').forEach(p => { p.style.fontSize = fs + 'px'; p.style.lineHeight = '300px'; });
+  cuadro(0);
+  return true;
+})();
+window.cuadro = cuadro;
+</script>
+</body>
+</html>

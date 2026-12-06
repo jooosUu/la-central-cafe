@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>la central · motion</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 1fr; font: 700 14px/1.2 system-ui, sans-serif; }
+  .panel { display: grid; place-items: center; align-content: center; gap: 24px; min-height: 100vh; }
+  .dia { background: #fff; color: #000; }
+  .noche { background: #0C0A09; color: #fff; }
+  .panel img { width: min(60%, 340px); height: auto; }
+  .noche img { filter: invert(1); }
+  .panel p { margin: 0; letter-spacing: .08em; text-transform: lowercase; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; } .panel { min-height: 60vh; } }
+</style>
+</head>
+<body>
+  <section class="panel dia"><img src="img/taza-motion.svg?v=1" alt="Taza de La Central animada"><p>café</p></section>
+  <section class="panel noche"><img src="img/llama-motion.svg?v=1" alt="Llama de La Central animada"><p>parrilla</p></section>
+</body>
+</html>
